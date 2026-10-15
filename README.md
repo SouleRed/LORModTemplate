@@ -15,6 +15,8 @@ DLL 工程与 `必要程序集` 保持并列，以保证工程的相对引用路
 
 `Assemblies` 中保留 Harmony、MonoMod、Mono.Cecil 和 NAudio 的运行时依赖，并纳入版本管理；生成的 `TESTMod.dll` 不进入 Git。新增运行时依赖时，将 DLL 放入完整 MOD 文件夹的 `Assemblies`，部署会随整包复制。
 
+初始化器按原扫描顺序逐个补丁类注册 Harmony Patch。某个补丁类注册失败时，会将类名、错误摘要和失败数量写入 `Assemblies/Init.log`，完整异常写入 `Assemblies/Error.txt`，并继续注册后续补丁类；`Prepare` 返回 `false` 时仍由 Harmony 正常跳过。
+
 ## 一键部署
 
 环境需要 PowerShell 7、.NET SDK 及 .NET Framework 4.8 开发工具。首次使用时在 Visual Studio 中还原 NuGet 包，确保 `TESTMod v4/packages/Krafs.Publicizer.2.3.1` 存在；部署脚本与参考版本一样使用 `dotnet msbuild -restore`，不再提供独立的构建脚本或额外的 NuGet 还原流程。

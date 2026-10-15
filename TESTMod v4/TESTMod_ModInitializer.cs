@@ -59,7 +59,22 @@ namespace TESTMod
             Run("AddAudioClips", () => AddAudioClips(new DirectoryInfo(Path.Combine(path, "AudioClips"))));
             Run("AddDiceEffect", AddDiceEffect);
             Run("LoadCustomSkins", () => LoadCustomSkins(packageId, path));
-            Run("Harmony", () => harmony.PatchAll());
+            Run("Harmony", () =>
+            {
+                int failures = 0;
+                // 逐类隔离注册异常，保持原扫描顺序；Prepare 返回 false 仍由 Harmony 正常跳过。
+                foreach (Type type in AccessTools.GetTypesFromAssembly(Assembly.GetExecutingAssembly()))
+                {
+                    try { harmony.CreateClassProcessor(type).Patch(); }
+                    catch (Exception e)
+                    {
+                        failures++;
+                        Log("Harmony", $"{type.FullName}:注册失败，继续后续注册 {e.GetType().Name} | {e.Message}");
+                        try { File.AppendAllText(errFile, $"[Harmony][{type.FullName}] {e}{Environment.NewLine}"); } catch { }
+                    }
+                }
+                Log("Harmony", failures == 0 ? "注册流程完成：无失败。" : $"注册流程完成：{failures}个补丁类失败，相关功能可能不完整，详见Error.txt。");
+            });
             Run("Language", () => Language = GlobalGameManager.Instance.CurrentOption.language);
             Run("AddLocalize", AddLocalize);
 
