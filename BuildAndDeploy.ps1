@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSCommandPath)).TrimEnd('\')
-$projectPath = Join-Path $repoRoot 'TESTMod v4\TESTMod.csproj'
+$projectPath = Join-Path $repoRoot 'Source\TESTMod.csproj'
 $modContainer = Join-Path $repoRoot 'MOD根目录'
 if (!(Test-Path -LiteralPath $modContainer -PathType Container)) { throw "找不到仓库 MOD 根目录：$modContainer" }
 $modDirectories = @(Get-ChildItem -LiteralPath $modContainer -Directory | Where-Object {
@@ -18,7 +18,7 @@ if ($modDirectories.Count -ne 1)
 }
 $modSource = $modDirectories[0].FullName
 $modDirectoryName = $modDirectories[0].Name
-$dllSource = Join-Path $repoRoot 'TESTMod v4\bin\Release\TESTMod.dll'
+$dllSource = Join-Path $repoRoot 'Source\bin\Release\TESTMod.dll'
 
 function Resolve-LibraryOfRuinaWorkshopRoot([string]$overridePath, [string]$modDirectoryName)
 {

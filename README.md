@@ -4,7 +4,7 @@
 
 ## 目录结构
 
-- `TESTMod v4`：DLL 源码与 `TESTMod.csproj`。
+- `Source`：DLL 源码与 `TESTMod.csproj`。
 - `必要程序集/游戏原版DLL`：编译引用，不放入 MOD。
 - `必要程序集/MOD辅助DLL`：辅助程序集的引用来源。
 - `MOD根目录/TESTMod`：完整 MOD，包含 `StageModInfo.xml`、`Data`、`Resource` 和 `Assemblies`。
@@ -19,7 +19,7 @@ DLL 工程与 `必要程序集` 保持并列，以保证工程的相对引用路
 
 ## 一键部署
 
-环境需要 PowerShell 7、.NET SDK 及 .NET Framework 4.8 开发工具。首次使用时在 Visual Studio 中还原 NuGet 包，确保 `TESTMod v4/packages/Krafs.Publicizer.2.3.1` 存在；部署脚本与参考版本一样使用 `dotnet msbuild -restore`，不再提供独立的构建脚本或额外的 NuGet 还原流程。
+环境需要 PowerShell 7、.NET SDK 及 .NET Framework 4.8 开发工具。首次使用时在 Visual Studio 中还原 NuGet 包，确保 `Source/packages/Krafs.Publicizer.2.3.1` 存在；部署脚本与参考版本一样使用 `dotnet msbuild -restore`，不再提供独立的构建脚本或额外的 NuGet 还原流程。
 
 关闭游戏后双击 `BuildAndDeploy.cmd`，或执行：
 
@@ -58,8 +58,8 @@ DLL 工程与 `必要程序集` 保持并列，以保证工程的相对引用路
 `BuildAndDeploy.ps1` 不会自动搜索工程，默认编译目标和产物路径固定写在脚本中，均相对于仓库根目录：
 
 ```powershell
-$projectPath = Join-Path $repoRoot 'TESTMod v4\TESTMod.csproj'
-$dllSource = Join-Path $repoRoot 'TESTMod v4\bin\Release\TESTMod.dll'
+$projectPath = Join-Path $repoRoot 'Source\TESTMod.csproj'
+$dllSource = Join-Path $repoRoot 'Source\bin\Release\TESTMod.dll'
 ```
 
 默认编译配置为 `Release / AnyCPU`。DLL 名称由 `.csproj` 中的 `<AssemblyName>TESTMod</AssemblyName>` 决定，输出目录由对应配置的 `<OutputPath>` 决定；仅修改 `.csproj` 文件名不会自动改变 DLL 名称。
@@ -84,7 +84,7 @@ $dllSource = Join-Path $repoRoot 'TESTMod v4\bin\Release\TESTMod.dll'
 需要只编译时直接执行：
 
 ```powershell
-dotnet msbuild '.\TESTMod v4\TESTMod.csproj' -t:Build -p:Configuration=Release -p:Platform=AnyCPU -restore
+dotnet msbuild '.\Source\TESTMod.csproj' -t:Build -p:Configuration=Release -p:Platform=AnyCPU -restore
 ```
 
 验证命令：
