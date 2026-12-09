@@ -2,7 +2,7 @@
 <NormalInvitation xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <Version>1.1</Version>
   <Workshop>
-    <!-- 包 ID 应与 DLL 内的 packageId 保持一致；与外层文件夹名无须相同。 -->
+    <!-- 初始化和部署均读取此包 ID，外层文件夹可独立命名。 -->
     <ID>TESTMod</ID>
     <Title>TESTMod</Title>
     <Description>废墟图书馆原生 MOD 开发模板</Description>

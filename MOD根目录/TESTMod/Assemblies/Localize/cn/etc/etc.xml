@@ -1,2 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<localize />
+<localize>
+  <text id="TESTMod_ExampleText">本地化示例</text>
+</localize>

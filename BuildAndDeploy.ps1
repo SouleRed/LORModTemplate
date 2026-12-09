@@ -6,7 +6,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSCommandPath)).TrimEnd('\')
-$projectPath = Join-Path $repoRoot 'Source\TESTMod.csproj'
+$projects = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'Source') -Filter '*.csproj' -File)
+if ($projects.Count -ne 1) { throw 'Source 中必须恰好有一个主程序集工程。' }
+$projectPath = $projects[0].FullName
 $modContainer = Join-Path $repoRoot 'MOD根目录'
 if (!(Test-Path -LiteralPath $modContainer -PathType Container)) { throw "找不到仓库 MOD 根目录：$modContainer" }
 $modDirectories = @(Get-ChildItem -LiteralPath $modContainer -Directory | Where-Object {
@@ -18,7 +20,16 @@ if ($modDirectories.Count -ne 1)
 }
 $modSource = $modDirectories[0].FullName
 $modDirectoryName = $modDirectories[0].Name
-$dllSource = Join-Path $repoRoot 'Source\bin\Release\TESTMod.dll'
+function Get-ModPackageId([string]$modDirectory)
+{
+    $manifestPath = Join-Path $modDirectory 'StageModInfo.xml'
+    [xml]$manifest = Get-Content -LiteralPath $manifestPath -Raw
+    $id = $manifest.SelectSingleNode('/NormalInvitation/Workshop/ID')?.InnerText.Trim()
+    if ([string]::IsNullOrWhiteSpace($id)) { throw "清单缺少 Workshop/ID：$manifestPath" }
+    return $id
+}
+
+$packageId = Get-ModPackageId $modSource
 
 function Resolve-LibraryOfRuinaWorkshopRoot([string]$overridePath, [string]$modDirectoryName)
 {
@@ -106,14 +117,9 @@ Assert-WorkshopChild $modTarget $modDirectoryName
 Assert-WorkshopChild $stagingTarget "$modDirectoryName.__deploy_staging"
 Assert-WorkshopChild $backupTarget "$modDirectoryName.__deploy_backup"
 
-if (!(Test-Path -LiteralPath $projectPath)) { throw "找不到工程：$projectPath" }
-if (!(Test-Path -LiteralPath $modSource)) { throw "找不到仓库 MOD 根目录：$modSource" }
-
-$stageModInfo = Join-Path $modSource 'StageModInfo.xml'
-if (!(Test-Path -LiteralPath $stageModInfo) -or
-    (Get-Content -LiteralPath $stageModInfo -Raw) -notmatch '<ID>TESTMod</ID>')
+if ((Test-Path -LiteralPath $modTarget) -and (Get-ModPackageId $modTarget) -cne $packageId)
 {
-    throw '仓库 MOD 根目录的 StageModInfo.xml 校验失败。'
+    throw "拒绝覆盖包 ID 不同的同名 MOD 目录：$modTarget"
 }
 
 Write-Host '[1/5] 编译 Release DLL...'
@@ -123,10 +129,15 @@ Write-Host '[1/5] 编译 Release DLL...'
     -p:Platform=AnyCPU `
     -restore
 if ($LASTEXITCODE -ne 0) { throw "DLL 编译失败，退出代码：$LASTEXITCODE" }
-if (!(Test-Path -LiteralPath $dllSource)) { throw "编译完成但找不到 DLL：$dllSource" }
+$dllSource = & dotnet msbuild $projectPath -nologo -p:Configuration=Release -p:Platform=AnyCPU -getProperty:TargetPath
+if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $dllSource -PathType Leaf))
+{
+    throw "无法定位 Release DLL：$dllSource"
+}
 
+$dllName = Split-Path -Leaf $dllSource
 $sourceHash = (Get-FileHash -LiteralPath $dllSource -Algorithm SHA256).Hash
-$modDll = Join-Path $modSource 'Assemblies\TESTMod.dll'
+$modDll = Join-Path $modSource "Assemblies\$dllName"
 Write-Host '[2/5] 将 DLL 复制到仓库 MOD 根目录...'
 New-Item -ItemType Directory -Path (Split-Path -Parent $modDll) -Force | Out-Null
 Copy-Item -LiteralPath $dllSource -Destination $modDll -Force
@@ -149,8 +160,8 @@ New-Item -ItemType Directory -Path $stagingTarget | Out-Null
 Get-ChildItem -LiteralPath $modSource -Force |
     Copy-Item -Destination $stagingTarget -Recurse -Force
 
-$stagingDll = Join-Path $stagingTarget 'Assemblies\TESTMod.dll'
-if (!(Test-Path -LiteralPath $stagingDll)) { throw '临时目录缺少 TESTMod.dll。' }
+$stagingDll = Join-Path $stagingTarget "Assemblies\$dllName"
+if (!(Test-Path -LiteralPath $stagingDll)) { throw "临时目录缺少 $dllName。" }
 $stagingHash = (Get-FileHash -LiteralPath $stagingDll -Algorithm SHA256).Hash
 if ($sourceHash -ne $stagingHash) { throw '临时目录中的 DLL 哈希校验失败。' }
 if (!(Test-Path -LiteralPath (Join-Path $stagingTarget 'StageModInfo.xml')))
@@ -178,7 +189,7 @@ catch
     throw
 }
 
-$deployedDll = Join-Path $modTarget 'Assemblies\TESTMod.dll'
+$deployedDll = Join-Path $modTarget "Assemblies\$dllName"
 $deployedHash = (Get-FileHash -LiteralPath $deployedDll -Algorithm SHA256).Hash
 if ($sourceHash -ne $deployedHash)
 {
