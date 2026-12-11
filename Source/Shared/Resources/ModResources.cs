@@ -95,7 +95,7 @@ public static class ModResources
     internal static void AddDiceEffect()
     {
         const string prefix = "DiceAttackEffect_";
-        foreach (Type type in ModInitializer.Assembly.GetTypes())
+        foreach (Type type in ModEntry.Assembly.GetTypes())
         {
             if (type.IsAbstract || type.ContainsGenericParameters || !type.IsSubclassOf(typeof(DiceAttackEffect))) continue;
             if (!type.Name.StartsWith(prefix, StringComparison.Ordinal)) continue;

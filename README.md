@@ -6,10 +6,9 @@
 
 | 位置 | 用途 |
 | --- | --- |
-| `Source/ModInitializer.cs` | 读取包 ID，协调资源、本地化和 Harmony 注册。补丁按类注册，单个类的失败写入 `Assemblies/Error.txt`。 |
+| `Source/ModEntry.cs` | 读取包 ID，加载本地化 XML 和自定义阵型，协调资源和 Harmony 注册。补丁按类注册，单个类的失败写入 `Assemblies/Error.txt`。 |
 | `Source/Shared/Resources` | 美术、AssetBundle、音频和骰子特效类登记。 |
 | `Source/Shared/Skins` | 传统工坊 `Resource/CharacterSkin` 的读取。 |
-| `Source/Shared/Localization` | 本地化 XML 和自定义阵型加载。 |
 | `Source/Shared/Patches` | 模板默认启用的补丁。同一个原版方法的 Prefix、Postfix 等写在同一个类内。 |
 | `Source/Example` | 简单的被动、BUFF、书页与骰子脚本。示例由数据或脚本名引用后生效。 |
 | `Examples/Patches` | 原模板保留的按需补丁示例，放在主工程外。需要时挑选对应补丁接入，例如外部动作音效、书籍分组或特定 UI 修复。复制前先替换其中的资源键、动作名和示例 ID。 |
@@ -22,7 +21,7 @@
 
 首次加载和游戏语言切换共用同一个读取入口。先加载 `cn` 的条目，再由当前语言的同 ID 条目覆盖。需要回退的条目应在 `cn` 提供一份基础文本。战斗书页、核心书页、被动、书籍及接待名称会同步应用到游戏数据。
 
-自定义阵型在初始化时读取 `Assemblies/Localize/FormationInfo.txt`。剧情可放在 `Data/StoryText/<语言>`，按当前语言、简中、根目录的顺序查找，剧情效果仍放在 `Data/StoryEffect`。
+自定义阵型在初始化时读取 `Data/FormationInfo.xml`。剧情可放在 `Data/StoryText/<语言>`，按当前语言、简中、根目录的顺序查找，剧情效果仍放在 `Data/StoryEffect`。
 
 ## 编译与部署
 

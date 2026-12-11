@@ -38,7 +38,7 @@ internal static class OptionalPatches
         {
             new MotionEntryConfig
             {
-                ModId = ModInitializer.PackageId,
+                ModId = ModEntry.PackageId,
                 SkinId = "Player1",
                 Motion = ActionDetail.Guard,
                 WriteMotion = ActionDetail.Guard,
@@ -47,7 +47,7 @@ internal static class OptionalPatches
             },
             new MotionEntryConfig
             {
-                ModId = ModInitializer.PackageId,
+                ModId = ModEntry.PackageId,
                 SkinId = "Player1",
                 Motion = ActionDetail.Slash,
                 WriteMotion = ActionDetail.Slash,
@@ -72,7 +72,7 @@ internal static class OptionalPatches
         {
             CharacterAppearance appearance = __instance?.Appearance;
             Transform root = appearance?.atkEffectRoot;
-            if (appearance == null || root == null || data?.dic == null || data.contentFolderIdx != ModInitializer.PackageId) return;
+            if (appearance == null || root == null || data?.dic == null || data.contentFolderIdx != ModEntry.PackageId) return;
 
             data.dic.TryGetValue(ActionDetail.Penetrate, out ClothCustomizeData cloth);
             if (string.IsNullOrEmpty(cloth?.spritePath)) data.dic.TryGetValue(ActionDetail.Default, out cloth);
@@ -418,12 +418,12 @@ internal static class OptionalPatches
         [HarmonyPostfix]
         private static void Postfix( BookXmlInfo classInfo, ref List<DiceCardXmlInfo> ____onlyCards)
         {
-            if (classInfo?.id.packageId != ModInitializer.PackageId) return;
+            if (classInfo?.id.packageId != ModEntry.PackageId) return;
             if (classInfo.EquipEffect?.OnlyCard == null || ____onlyCards == null) return;
             ____onlyCards.Clear();
             foreach (int cardId in classInfo.EquipEffect.OnlyCard)
             {
-                var cardItem = ItemXmlDataList.instance.GetCardItem(new LorId(ModInitializer.PackageId, cardId));
+                var cardItem = ItemXmlDataList.instance.GetCardItem(new LorId(ModEntry.PackageId, cardId));
                 if (cardItem != null)  ____onlyCards.Add(cardItem);
             }
         }
@@ -473,7 +473,7 @@ internal static class OptionalPatches
         [HarmonyPrefix]
         public static bool Prefix(UIInvenEquipPageListSlot __instance, List<BookModel> books, UIStoryKeyData storyKey)
         {
-            if (storyKey.workshopId == ModInitializer.PackageId)
+            if (storyKey.workshopId == ModEntry.PackageId)
             {
                 Image image = (Image)__instance.GetType().GetField("img_IconGlow", AccessTools.all).GetValue(__instance);
                 Image image2 = (Image)__instance.GetType().GetField("img_Icon", AccessTools.all).GetValue(__instance);
@@ -508,7 +508,7 @@ internal static class OptionalPatches
         [HarmonyPrefix]
         public static bool Prefix(UISettingInvenEquipPageListSlot __instance, List<BookModel> books, UIStoryKeyData storyKey)
         {
-            if (storyKey.workshopId == ModInitializer.PackageId)
+            if (storyKey.workshopId == ModEntry.PackageId)
             {
                 Image image = (Image)__instance.GetType().GetField("img_IconGlow", AccessTools.all).GetValue(__instance);
                 Image image2 = (Image)__instance.GetType().GetField("img_Icon", AccessTools.all).GetValue(__instance);
@@ -548,7 +548,7 @@ internal static class OptionalPatches
 
         private static bool IsTESTWorkshopBook(BookXmlInfo book)
         {
-            return book?.id?.packageId == ModInitializer.PackageId;
+            return book?.id?.packageId == ModEntry.PackageId;
         }
 
         private static UIIconManager.IconSet GetConfiguredBookStoryIconSet()
@@ -628,7 +628,7 @@ internal static class OptionalPatches
 
         private static bool IsTESTWorkshopBook(BookXmlInfo book)
         {
-            return book?.id?.packageId == ModInitializer.PackageId;
+            return book?.id?.packageId == ModEntry.PackageId;
         }
 
         private static UIIconManager.IconSet GetConfiguredBookStoryIconSet()

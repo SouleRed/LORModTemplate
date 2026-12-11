@@ -43,7 +43,7 @@ public static class ModPatches
         [HarmonyPostfix]
         public static void Postfix(BookXmlInfo __instance, ref Sprite __result)
         {
-            if (__instance == null || __instance.id.packageId != ModInitializer.PackageId) return;
+            if (__instance == null || __instance.id.packageId != ModEntry.PackageId) return;
             string skin = __instance.CharacterSkin?.FirstOrDefault();
             if (string.IsNullOrEmpty(skin)) return;
 
@@ -52,20 +52,20 @@ public static class ModPatches
                 Texture2D texture = null;
                 try
                 {
-                    string file = Path.Combine(ModInitializer.AssemblyDirectory, "..", "Resource", "CharacterSkin", skin, "Thumb.png");
+                    string file = Path.Combine(ModEntry.AssemblyDirectory, "..", "Resource", "CharacterSkin", skin, "Thumb.png");
                     if (File.Exists(file))
                     {
                         texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                         if (texture.LoadImage(File.ReadAllBytes(file)))
                         {
                             sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
-                            sprite.name = ModInitializer.PackageId + "_Thumb_" + skin;
+                            sprite.name = ModEntry.PackageId + "_Thumb_" + skin;
                         }
                     }
                 }
                 catch (Exception e)
                 {
-                    Debug.LogError("[" + ModInitializer.PackageId + "][核心书页缩略图] " + skin + ": " + e);
+                    Debug.LogError("[" + ModEntry.PackageId + "][核心书页缩略图] " + skin + ": " + e);
                 }
                 if (sprite == null && texture != null) UnityEngine.Object.Destroy(texture);
                 // 缺失或加载失败也缓存，避免每次刷新UI重复读取磁盘。
@@ -88,7 +88,7 @@ public static class ModPatches
         [HarmonyPrefix]
         public static void Prefix(WorkshopSkinDataSetter __instance, WorkshopSkinData data)
         {
-            if (data?.dic == null || data.contentFolderIdx != ModInitializer.PackageId) return;
+            if (data?.dic == null || data.contentFolderIdx != ModEntry.PackageId) return;
             CharacterAppearance appearance = __instance.Appearance;
             if (appearance._motionList.Count == 0) return;
             bool added = false;
@@ -121,7 +121,7 @@ public static class ModPatches
         private static void Postfix(BattleUnitView __instance, string charName)
         {
             if (string.IsNullOrWhiteSpace(charName)) return;
-            if (Singleton<CustomizingBookSkinLoader>.Instance.GetWorkshopBookSkinData(ModInitializer.PackageId, charName) == null) return;
+            if (Singleton<CustomizingBookSkinLoader>.Instance.GetWorkshopBookSkinData(ModEntry.PackageId, charName) == null) return;
             BookXmlInfo book = __instance?.model?.Book?.ClassInfo;
             if (book?.motionSoundList == null || book.motionSoundList.Count == 0) return;
             __instance.charAppearance?.soundInfo?.SetMotionSounds(book.motionSoundList, ModUtil.GetMotionSoundPath(Singleton<ModContentManager>.Instance.GetModPath(book.id.packageId)));
@@ -136,7 +136,7 @@ public static class ModPatches
     public static class TextDataModel_InitTextData
     {
         [HarmonyPostfix]
-        public static void Postfix() => ModLocalization.Load();
+        public static void Postfix() => ModEntry.AddLocalize();
     }
 
     /// <summary>优先读取当前语言剧情，其次中文剧情，最后读取 StoryText 根目录中的旧版剧情文件。</summary>
@@ -168,7 +168,7 @@ public static class ModPatches
         [HarmonyPrefix]
         public static bool Prefix(StageStoryInfo stageStoryInfo, ref bool __result)
         {
-            if (stageStoryInfo == null || !stageStoryInfo.IsMod || stageStoryInfo.packageId != ModInitializer.PackageId) return true;
+            if (stageStoryInfo == null || !stageStoryInfo.IsMod || stageStoryInfo.packageId != ModEntry.PackageId) return true;
             try
             {
                 string modPath = Singleton<ModContentManager>.Instance.GetModPath(stageStoryInfo.packageId);
@@ -184,7 +184,7 @@ public static class ModPatches
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[{ModInitializer.PackageId}][剧情多语言] LoadStageStory 处理异常：" + ex);
+                Debug.LogError($"[{ModEntry.PackageId}][剧情多语言] LoadStageStory 处理异常：" + ex);
             }
             return true;
         }
@@ -197,7 +197,7 @@ public static class ModPatches
         [HarmonyPrefix]
         public static bool Prefix(StageStoryInfo stageStoryInfo, ref bool __result)
         {
-            if (stageStoryInfo == null || !stageStoryInfo.IsMod || stageStoryInfo.packageId != ModInitializer.PackageId) return true;
+            if (stageStoryInfo == null || !stageStoryInfo.IsMod || stageStoryInfo.packageId != ModEntry.PackageId) return true;
             try
             {
                 string modPath = Singleton<ModContentManager>.Instance.GetModPath(stageStoryInfo.packageId);
@@ -206,7 +206,7 @@ public static class ModPatches
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[{ModInitializer.PackageId}][剧情多语言] HasEffectFile 处理异常：" + ex);
+                Debug.LogError($"[{ModEntry.PackageId}][剧情多语言] HasEffectFile 处理异常：" + ex);
             }
             return true;
         }
