@@ -122,6 +122,26 @@ if ((Test-Path -LiteralPath $modTarget) -and (Get-ModPackageId $modTarget) -cne 
     throw "拒绝覆盖包 ID 不同的同名 MOD 目录：$modTarget"
 }
 
+$properties = & dotnet msbuild $projectPath -nologo -p:Configuration=Release -p:Platform=AnyCPU -getProperty:TargetPath,AdditionalModAssemblies,LegacyModDirectory
+if ($LASTEXITCODE -ne 0) { throw '无法读取工程部署配置。' }
+$output = ($properties -join "`n" | ConvertFrom-Json).Properties
+
+$existingTarget = $modTarget
+if ($output.LegacyModDirectory)
+{
+    $legacyTarget = Join-Path $workshopParent $output.LegacyModDirectory
+    Assert-WorkshopChild $legacyTarget $output.LegacyModDirectory
+    if (Test-Path -LiteralPath $legacyTarget -PathType Container)
+    {
+        if (Test-Path -LiteralPath $modTarget) { throw "新旧 MOD 目录同时存在：$modTarget；$legacyTarget" }
+        if ((Get-ModPackageId $legacyTarget) -cne $output.LegacyModDirectory)
+        {
+            throw "旧安装目录的包 ID 不匹配：$legacyTarget"
+        }
+        $existingTarget = $legacyTarget
+    }
+}
+
 Write-Host '[1/5] 编译 Release DLL...'
 & dotnet msbuild $projectPath `
     -t:Build `
@@ -129,22 +149,32 @@ Write-Host '[1/5] 编译 Release DLL...'
     -p:Platform=AnyCPU `
     -restore
 if ($LASTEXITCODE -ne 0) { throw "DLL 编译失败，退出代码：$LASTEXITCODE" }
-$dllSource = & dotnet msbuild $projectPath -nologo -p:Configuration=Release -p:Platform=AnyCPU -getProperty:TargetPath
-if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $dllSource -PathType Leaf))
+$assemblyPaths = @($output.TargetPath) + @($output.AdditionalModAssemblies -split ';' | Where-Object { $_ })
+$assemblyHashes = [ordered]@{}
+
+function Assert-AssemblyCopies([string]$modDirectory)
 {
-    throw "无法定位 Release DLL：$dllSource"
+    foreach ($assembly in $assemblyHashes.GetEnumerator())
+    {
+        $copy = Join-Path $modDirectory "Assemblies\$($assembly.Key)"
+        if (!(Test-Path -LiteralPath $copy -PathType Leaf) -or (Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne $assembly.Value)
+        {
+            throw "DLL 缺失或哈希校验失败：$copy"
+        }
+    }
 }
 
-$dllName = Split-Path -Leaf $dllSource
-$sourceHash = (Get-FileHash -LiteralPath $dllSource -Algorithm SHA256).Hash
-$modDll = Join-Path $modSource "Assemblies\$dllName"
 Write-Host '[2/5] 将 DLL 复制到仓库 MOD 根目录...'
-New-Item -ItemType Directory -Path (Split-Path -Parent $modDll) -Force | Out-Null
-Copy-Item -LiteralPath $dllSource -Destination $modDll -Force
-if ((Get-FileHash -LiteralPath $modDll -Algorithm SHA256).Hash -ne $sourceHash)
+$assemblies = Join-Path $modSource 'Assemblies'
+New-Item -ItemType Directory -Path $assemblies -Force | Out-Null
+foreach ($dll in $assemblyPaths)
 {
-    throw '复制到 MOD 根目录后的 DLL 哈希校验失败。'
+    if (!(Test-Path -LiteralPath $dll -PathType Leaf)) { throw "无法定位 Release DLL：$dll" }
+    $name = Split-Path -Leaf $dll
+    $assemblyHashes[$name] = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
+    Copy-Item -LiteralPath $dll -Destination $assemblies -Force
 }
+Assert-AssemblyCopies $modSource
 
 if (Test-Path -LiteralPath $backupTarget)
 {
@@ -160,10 +190,7 @@ New-Item -ItemType Directory -Path $stagingTarget | Out-Null
 Get-ChildItem -LiteralPath $modSource -Force |
     Copy-Item -Destination $stagingTarget -Recurse -Force
 
-$stagingDll = Join-Path $stagingTarget "Assemblies\$dllName"
-if (!(Test-Path -LiteralPath $stagingDll)) { throw "临时目录缺少 $dllName。" }
-$stagingHash = (Get-FileHash -LiteralPath $stagingDll -Algorithm SHA256).Hash
-if ($sourceHash -ne $stagingHash) { throw '临时目录中的 DLL 哈希校验失败。' }
+Assert-AssemblyCopies $stagingTarget
 if (!(Test-Path -LiteralPath (Join-Path $stagingTarget 'StageModInfo.xml')))
 {
     throw '临时目录缺少 StageModInfo.xml。'
@@ -173,9 +200,9 @@ Write-Host '[4/5] 整体替换 Workshop MOD 目录...'
 $originalMoved = $false
 try
 {
-    if (Test-Path -LiteralPath $modTarget)
+    if (Test-Path -LiteralPath $existingTarget)
     {
-        Move-Item -LiteralPath $modTarget -Destination $backupTarget
+        Move-Item -LiteralPath $existingTarget -Destination $backupTarget
         $originalMoved = $true
     }
     Move-Item -LiteralPath $stagingTarget -Destination $modTarget
@@ -184,17 +211,12 @@ catch
 {
     if (!(Test-Path -LiteralPath $modTarget) -and $originalMoved -and (Test-Path -LiteralPath $backupTarget))
     {
-        Move-Item -LiteralPath $backupTarget -Destination $modTarget
+        Move-Item -LiteralPath $backupTarget -Destination $existingTarget
     }
     throw
 }
 
-$deployedDll = Join-Path $modTarget "Assemblies\$dllName"
-$deployedHash = (Get-FileHash -LiteralPath $deployedDll -Algorithm SHA256).Hash
-if ($sourceHash -ne $deployedHash)
-{
-    throw '目录替换完成，但最终 DLL 哈希校验失败；旧目录仍保留在备份位置。'
-}
+Assert-AssemblyCopies $modTarget
 
 Write-Host '[5/5] 清理部署备份...'
 if (Test-Path -LiteralPath $backupTarget)
@@ -203,4 +225,7 @@ if (Test-Path -LiteralPath $backupTarget)
 }
 
 Write-Host "部署完成：$modTarget"
-Write-Host "DLL SHA256：$sourceHash"
+foreach ($assembly in $assemblyHashes.GetEnumerator())
+{
+    Write-Host "$($assembly.Key) SHA256：$($assembly.Value)"
+}

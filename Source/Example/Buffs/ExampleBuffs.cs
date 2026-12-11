@@ -12,7 +12,7 @@ namespace TESTMod.Example.Buffs
             _owner = model;
             stack = initialStack;
 
-            if (ModResources.ArtWorks.TryGetValue("TESTBUFF", out Sprite icon))
+            if (ModEntry.ArtWorks.TryGetValue("TESTBUFF", out Sprite icon))
             {
                 typeof(BattleUnitBuf).GetField("_bufIcon", AccessTools.all)?.SetValue(this, icon);
                 typeof(BattleUnitBuf).GetField("_iconInit", AccessTools.all)?.SetValue(this, true);

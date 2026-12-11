@@ -480,7 +480,7 @@ internal static class OptionalPatches
                 TextMeshProUGUI textMeshProUGUI = (TextMeshProUGUI)__instance.GetType().GetField("txt_StoryName", AccessTools.all).GetValue(__instance);
                 UIEquipPageScrollList listRoot = (UIEquipPageScrollList)__instance.GetType().GetField("listRoot", AccessTools.all).GetValue(__instance);
                 List<UIOriginEquipPageSlot> list = (List<UIOriginEquipPageSlot>)__instance.GetType().GetField("equipPageSlotList", AccessTools.all).GetValue(__instance);
-                if (ModResources.ArtWorks.TryGetValue("BookGroupIcon", out var icon))
+                if (ModEntry.ArtWorks.TryGetValue("BookGroupIcon", out var icon))
                 {
                     image.enabled = true;
                     image.sprite = icon;
@@ -515,7 +515,7 @@ internal static class OptionalPatches
                 TextMeshProUGUI textMeshProUGUI = (TextMeshProUGUI)__instance.GetType().GetField("txt_StoryName", AccessTools.all).GetValue(__instance);
                 UISettingEquipPageScrollList listRoot = (UISettingEquipPageScrollList)__instance.GetType().GetField("listRoot", AccessTools.all).GetValue(__instance);
                 List<UIOriginEquipPageSlot> list = (List<UIOriginEquipPageSlot>)__instance.GetType().GetField("equipPageSlotList", AccessTools.all).GetValue(__instance);
-                if (ModResources.ArtWorks.TryGetValue("BookGroupIcon", out var icon))
+                if (ModEntry.ArtWorks.TryGetValue("BookGroupIcon", out var icon))
                 {
                     image.enabled = true;
                     image.sprite = icon;
@@ -556,8 +556,8 @@ internal static class OptionalPatches
             UIIconManager.IconSet iconSet = UISpriteDataManager.instance?.GetStoryIcon(BookStoryGroupIconKey);
             if (iconSet != null && iconSet.icon != null) return iconSet;
 
-            if (ModResources.ArtWorks != null &&
-                ModResources.ArtWorks.TryGetValue(BookStoryGroupIconKey, out Sprite icon) &&
+            if (ModEntry.ArtWorks != null &&
+                ModEntry.ArtWorks.TryGetValue(BookStoryGroupIconKey, out Sprite icon) &&
                 icon != null)
             {
                 return new UIIconManager.IconSet { icon = icon, iconGlow = icon };
@@ -636,8 +636,8 @@ internal static class OptionalPatches
             UIIconManager.IconSet iconSet = UISpriteDataManager.instance?.GetStoryIcon(BookStoryGroupIconKey);
             if (iconSet != null && iconSet.icon != null) return iconSet;
 
-            if (ModResources.ArtWorks != null &&
-                ModResources.ArtWorks.TryGetValue(BookStoryGroupIconKey, out Sprite icon) &&
+            if (ModEntry.ArtWorks != null &&
+                ModEntry.ArtWorks.TryGetValue(BookStoryGroupIconKey, out Sprite icon) &&
                 icon != null)
             {
                 return new UIIconManager.IconSet { icon = icon, iconGlow = icon };
@@ -707,8 +707,8 @@ internal static class OptionalPatches
         {
             if (string.IsNullOrEmpty(story)) return true;
             if (!PatchedStoryKeys.Contains(story)) return true;
-            if (ModResources.ArtWorks == null) return true;
-            if (!ModResources.ArtWorks.TryGetValue(story, out Sprite icon) || icon == null) return true;
+            if (ModEntry.ArtWorks == null) return true;
+            if (!ModEntry.ArtWorks.TryGetValue(story, out Sprite icon) || icon == null) return true;
 
             __result = new UIIconManager.IconSet{icon = icon, iconGlow = icon };
             return false;

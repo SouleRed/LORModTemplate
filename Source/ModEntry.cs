@@ -1,18 +1,22 @@
+using Battle.DiceAttackEffect;
+using HarmonyLib;
 using LOR_DiceSystem;
 using LOR_XML;
-using HarmonyLib;
-using System;
+using NAudio.Wave;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Xml;
 using System.Xml.Serialization;
+using System.Xml;
+using System;
 using UnityEngine;
 
 namespace TESTMod;
 
 public sealed class ModEntry : ModInitializer
 {
+    #region 初始化与补丁注册
+
     internal static readonly Assembly Assembly = typeof(ModEntry).Assembly;
     internal static readonly string AssemblyDirectory = Path.GetDirectoryName(new Uri(Assembly.CodeBase).LocalPath);
     internal static readonly string ErrorLog = Path.Combine(AssemblyDirectory, "Error.txt");
@@ -37,10 +41,10 @@ public sealed class ModEntry : ModInitializer
             Debug.LogWarning($"[{PackageId}] 无法重置初始化日志：{ex.Message}");
         }
 
-        Run("Artwork", () => ModResources.InitializeArtWorks(new DirectoryInfo(Path.Combine(AssemblyDirectory, "Artwork"))));
-        Run("AssetBundles", () => ModResources.AddAssets(new DirectoryInfo(Path.Combine(AssemblyDirectory, "AB"))));
-        Run("AudioClips", () => ModResources.AddAudioClips(new DirectoryInfo(Path.Combine(AssemblyDirectory, "AudioClips"))));
-        Run("DiceEffects", ModResources.AddDiceEffect);
+        Run("Artwork", () => InitializeArtWorks(new DirectoryInfo(Path.Combine(AssemblyDirectory, "Artwork"))));
+        Run("AssetBundles", () => AddAssets(new DirectoryInfo(Path.Combine(AssemblyDirectory, "AB"))));
+        Run("AudioClips", () => AddAudioClips(new DirectoryInfo(Path.Combine(AssemblyDirectory, "AudioClips"))));
+        Run("DiceEffects", AddDiceEffect);
         Run("WorkshopSkins", () => WorkshopSkins.LoadCustomSkins(PackageId, AssemblyDirectory));
         Run("Formation", LoadFormation);
         Run("Harmony", RegisterPatches);
@@ -95,9 +99,9 @@ public sealed class ModEntry : ModInitializer
         }
     }
 
-    #region 本地化与阵型加载
+    #endregion
 
-    private static string LocalizeRoot => Path.Combine(AssemblyDirectory, "Localize");
+    #region 本地化与阵型加载
 
     private static void LoadFormation()
     {
@@ -120,31 +124,59 @@ public sealed class ModEntry : ModInitializer
 
     internal static void AddLocalize()
     {
-        string packageId = PackageId;
         string language = TextDataModel.CurrentLanguage;
-        string langRoot = Path.Combine(LocalizeRoot, language);
 
-        void Run(string step, Action action)
+        // --- 仅错误输出：统一错误记录 ---
+        void LogError(string step, Exception ex, string file = null)
         {
-            try { action(); }
-            catch (Exception ex) { LogError($"Localization/{step}", ex); }
+            string where = string.IsNullOrEmpty(file) ? step : $"{step} | {Path.GetFileName(file)}";
+            string msg = $"[{PackageId}][本地化][{step}]<失败：{ex.GetType().Name}: {ex.Message}{(string.IsNullOrEmpty(file) ? string.Empty : $" | 文件={Path.GetFileName(file)}")}>";
+            UnityEngine.Debug.LogError(msg);
+            try
+            {
+                File.AppendAllText(ErrorLog, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {where}{Environment.NewLine}{ex}{Environment.NewLine}{Environment.NewLine}");
+            }
+            catch
+            {
+            }
         }
 
-        void ForEachFile(string step, string dir, Action<string> perFile)
+        void Run(string step, Action act)
         {
-            if (language != "cn") ReadDirectory(Path.Combine(LocalizeRoot, "cn", Path.GetFileName(dir)));
-            ReadDirectory(dir);
-
-            void ReadDirectory(string directory)
+            try
             {
-                if (!Directory.Exists(directory)) return;
-                string[] files = Directory.GetFiles(directory, "*.xml");
-                Array.Sort(files, StringComparer.Ordinal);
-                foreach (string file in files)
+                act();
+            }
+            catch (Exception ex)
+            {
+                LogError(step, ex);
+            }
+        }
+
+        void ForEachFile(string step, string category, Action<string> perFile)
+        {
+            string dir = Path.Combine(AssemblyDirectory, "Localize", language, category);
+            if (!Directory.Exists(dir)) return;
+            List<string> files = new(Directory.EnumerateFiles(dir, "*.xml"));
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            foreach (string file in files)
+            {
+                try
                 {
-                    Run($"{step}/{Path.GetFileName(file)}", () => perFile(file));
+                    perFile(file);
+                }
+                catch (Exception ex)
+                {
+                    LogError(step, ex, file);
                 }
             }
+        }
+
+        // --- 基础检查（出错才打印） ---
+        if (string.IsNullOrEmpty(AssemblyDirectory) || string.IsNullOrEmpty(language))
+        {
+            LogError("前置检查", new Exception($"path 或 Language 为空。path='{AssemblyDirectory ?? "null"}', Language='{language ?? "null"}'"));
+            return;
         }
 
         // --- 1. BattleEffectTexts ---
@@ -153,17 +185,13 @@ public sealed class ModEntry : ModInitializer
             BattleEffectTextsXmlList inst = Singleton<BattleEffectTextsXmlList>.Instance;
             Dictionary<string, BattleEffectText> effectDict = inst._dictionary;
             if (effectDict == null) throw new Exception("BattleEffectTextsXmlList._dictionary 为空");
-
-            string dir = Path.Combine(langRoot, "EffectTexts");
-            XmlSerializer ser = new XmlSerializer(typeof(BattleEffectTextRoot));
-
-            ForEachFile("1.EffectTexts", dir, file =>
+            XmlSerializer ser = new(typeof(BattleEffectTextRoot));
+            ForEachFile("1.EffectTexts", "EffectTexts", file =>
             {
-                using (StreamReader sr = new StreamReader(file))
+                using (StreamReader sr = new(file))
                 {
                     BattleEffectTextRoot root = (BattleEffectTextRoot)ser.Deserialize(sr);
                     if (root?.effectTextList == null) return;
-
                     foreach (BattleEffectText item in root.effectTextList)
                     {
                         if (item == null || string.IsNullOrEmpty(item.ID)) continue;
@@ -172,22 +200,18 @@ public sealed class ModEntry : ModInitializer
                 }
             });
         });
-
         // --- 2. BattleCardAbilities ---
         Run("2.BattleCardAbilities", () =>
         {
             BattleCardAbilityDescXmlList inst = Singleton<BattleCardAbilityDescXmlList>.Instance;
-            Dictionary<string, BattleCardAbilityDesc> missing = new Dictionary<string, BattleCardAbilityDesc>();
-            string dir = Path.Combine(langRoot, "BattleCardAbilities");
-            XmlSerializer ser = new XmlSerializer(typeof(LOR_XML.BattleCardAbilityDescRoot));
-
-            ForEachFile("2.BattleCardAbilities", dir, file =>
+            Dictionary<string, BattleCardAbilityDesc> missing = new();
+            XmlSerializer ser = new(typeof(LOR_XML.BattleCardAbilityDescRoot));
+            ForEachFile("2.BattleCardAbilities", "BattleCardAbilities", file =>
             {
-                using (StreamReader sr = new StreamReader(file))
+                using (StreamReader sr = new(file))
                 {
                     BattleCardAbilityDescRoot root = (LOR_XML.BattleCardAbilityDescRoot)ser.Deserialize(sr);
                     if (root?.cardDescList == null) return;
-
                     foreach (BattleCardAbilityDesc cardDesc in root.cardDescList)
                     {
                         if (cardDesc == null || string.IsNullOrWhiteSpace(cardDesc.id)) continue;
@@ -201,42 +225,51 @@ public sealed class ModEntry : ModInitializer
                     }
                 }
             });
-            if (missing.Count > 0) inst.AddByMode(packageId, missing);
+            if (missing.Count > 0) inst.AddByMode(PackageId, missing);
         });
-
         // --- 3. BattleDialogues ---
         Run("3.BattleDialogues", () =>
         {
-            BattleDialogXmlList inst = Singleton<BattleDialogXmlList>.Instance;
-            Dictionary<string, LOR_XML.BattleDialogRoot> dialogDict = inst._dictionary;
-            if (dialogDict == null) throw new Exception("BattleDialogXmlList._dictionary 为空");
+            var inst = Singleton<BattleDialogXmlList>.Instance;
+            var characters = new Dictionary<int, BattleDialogCharacter>();
+            var serializer = new XmlSerializer(typeof(BattleDialogRoot));
 
-            string dir = Path.Combine(langRoot, "BattleDialogues");
-            XmlSerializer ser = new XmlSerializer(typeof(LOR_XML.BattleDialogRoot));
-
-            ForEachFile("3.BattleDialogues", dir, file =>
+            ForEachFile("3.BattleDialogues", "BattleDialogues", file =>
             {
-                using (StreamReader sr = new StreamReader(file))
+                using var reader = new StreamReader(file);
+                var root = (BattleDialogRoot)serializer.Deserialize(reader);
+                if (root == null) return;
+                if (!string.IsNullOrEmpty(root.groupName))
                 {
-                    BattleDialogRoot root = (LOR_XML.BattleDialogRoot)ser.Deserialize(sr);
-                    if (root == null || string.IsNullOrEmpty(root.groupName)) return;
-                    dialogDict[root.groupName] = root; // 覆盖写
+                    inst._dictionary[root.groupName] = root;
+                    return;
+                }
+
+                // 原版工坊对白以包 ID 和书页 ID 登记，不要求声明 groupName。
+                if (root.characterList == null) return;
+                foreach (var character in root.characterList)
+                {
+                    character.workshopId = PackageId;
+                    character.bookId = int.Parse(character.characterID, System.Globalization.CultureInfo.InvariantCulture);
+                    characters[character.bookId] = character;
                 }
             });
+
+            if (characters.Count == 0) return;
+            if (inst._dictionary.TryGetValue(BattleDialogXmlList.WorkshopDictionaryKey, out var workshop))
+                workshop.characterList.RemoveAll(character => character.workshopId == PackageId && characters.ContainsKey(character.bookId));
+            inst.AddDialogByMod(new List<BattleDialogCharacter>(characters.Values));
         });
 
         // --- 4. Etc ---
         Run("4.Etc", () =>
         {
-            string dir = Path.Combine(langRoot, "etc");
-            ForEachFile("4.Etc", dir, file =>
+            ForEachFile("4.Etc", "etc", file =>
             {
-                XmlDocument xml = new XmlDocument();
+                XmlDocument xml = new();
                 xml.Load(file);
-
                 XmlNodeList nodes = xml.SelectNodes("localize/text");
                 if (nodes == null) return;
-
                 foreach (XmlNode n in nodes)
                 {
                     string idAttr = n?.Attributes?["id"]?.InnerText;
@@ -245,52 +278,64 @@ public sealed class ModEntry : ModInitializer
                 }
             });
         });
-
         // --- 5. BattlesCards ---
         Run("5.BattlesCards", () =>
         {
             Dictionary<LorId, BattleCardDesc> cardDescDict = Singleton<BattleCardDescXmlList>.Instance._dictionary;
             if (cardDescDict == null) throw new Exception("BattleCardDescXmlList._dictionary 为空");
-
-            string dir = Path.Combine(langRoot, "BattlesCards");
-            XmlSerializer ser = new XmlSerializer(typeof(BattleCardDescRoot));
-
-            ForEachFile("5.BattlesCards", dir, file =>
+            XmlSerializer ser = new(typeof(BattleCardDescRoot));
+            ForEachFile("5.BattlesCards", "BattlesCards", file =>
             {
                 BattleCardDescRoot root;
-                using (StreamReader sr = new StreamReader(file)) root = (BattleCardDescRoot)ser.Deserialize(sr);
-
+                using (StreamReader sr = new(file))
+                    root = (BattleCardDescRoot)ser.Deserialize(sr);
                 if (root?.cardDescList == null) return;
-
-                foreach (BattleCardDesc description in root.cardDescList)
+                // 建表：cardID -> cardName
+                Dictionary<int, string> nameById = new();
+                foreach (BattleCardDesc d in root.cardDescList)
                 {
-                    if (description == null) continue;
-                    var id = new LorId(packageId, description.cardID);
-                    cardDescDict[id] = description;
-                    var card = ItemXmlDataList.instance.GetCardItem(id, errNull: true);
-                    if (card != null) card.workshopName = description.cardName;
+                    if (d == null) continue;
+                    cardDescDict[new LorId(PackageId, d.cardID)] = d;
+                    nameById[d.cardID] = d.cardName;
+                }
+
+                // Workshop 卡牌
+                Dictionary<string, List<DiceCardXmlInfo>> allWorkshop = ItemXmlDataList.instance.GetAllWorkshopData();
+                if (allWorkshop != null && allWorkshop.TryGetValue(PackageId, out List<DiceCardXmlInfo> wkCards))
+                {
+                    foreach (DiceCardXmlInfo card in wkCards)
+                    {
+                        if (card == null) continue;
+                        if (nameById.TryGetValue(card.id.id, out string nm)) card.workshopName = nm;
+                    }
+                }
+
+                // 本地卡表
+                foreach (DiceCardXmlInfo card in ItemXmlDataList.instance.GetCardList().FindAll(x => x.id.packageId == PackageId))
+                {
+                    if (nameById.TryGetValue(card.id.id, out string nm))
+                    {
+                        card.workshopName = nm;
+                        DiceCardXmlInfo item = ItemXmlDataList.instance.GetCardItem(card.id);
+                        if (item != null) item.workshopName = nm;
+                    }
                 }
             });
         });
-
         // --- 6. CharactersName ---
         Run("6.CharactersName", () =>
         {
-            string dir = Path.Combine(langRoot, "CharactersName");
-            XmlSerializer ser = new XmlSerializer(typeof(CharactersNameRoot));
-
+            XmlSerializer ser = new(typeof(CharactersNameRoot));
             // Workshop 敌人列表（避免重复取）
             Dictionary<string, List<EnemyUnitClassInfo>> allWorkshop = Singleton<EnemyUnitClassInfoList>.Instance.GetAllWorkshopData();
-            if (allWorkshop == null || !allWorkshop.TryGetValue(packageId, out List<EnemyUnitClassInfo> enemies)) return;
-
-            ForEachFile("6.CharactersName", dir, file =>
+            if (allWorkshop == null || !allWorkshop.TryGetValue(PackageId, out List<EnemyUnitClassInfo> enemies)) return;
+            ForEachFile("6.CharactersName", "CharactersName", file =>
             {
                 CharactersNameRoot root;
-                using (StreamReader sr = new StreamReader(file)) root = (CharactersNameRoot)ser.Deserialize(sr);
-
+                using (StreamReader sr = new(file))
+                    root = (CharactersNameRoot)ser.Deserialize(sr);
                 if (root?.nameList == null) return;
-
-                Dictionary<int, string> nameById = new Dictionary<int, string>();
+                Dictionary<int, string> nameById = new();
                 foreach (CharacterName n in root.nameList)
                 {
                     if (n == null) continue;
@@ -309,59 +354,70 @@ public sealed class ModEntry : ModInitializer
                 }
             });
         });
-
         // --- 7. Books ---
         Run("7.Books", () =>
         {
             Dictionary<string, List<LOR_XML.BookDesc>> bookDescDict = Singleton<BookDescXmlList>.Instance._dictionaryWorkshop;
             if (bookDescDict == null) throw new Exception("BookDescXmlList._dictionaryWorkshop 为空");
-
-            string dir = Path.Combine(langRoot, "Books");
-            XmlSerializer ser = new XmlSerializer(typeof(BookDescRoot));
-
-            ForEachFile("7.Books", dir, file =>
+            XmlSerializer ser = new(typeof(BookDescRoot));
+            ForEachFile("7.Books", "Books", file =>
             {
                 BookDescRoot root;
-                using (StreamReader sr = new StreamReader(file)) root = (BookDescRoot)ser.Deserialize(sr);
-
+                using (StreamReader sr = new(file))
+                    root = (BookDescRoot)ser.Deserialize(sr);
                 if (root?.bookDescList == null) return;
-
-                if (!bookDescDict.TryGetValue(packageId, out var stored))
+                Dictionary<int, string> nameById = new();
+                foreach (BookDesc b in root.bookDescList)
                 {
-                    stored = new List<BookDesc>();
-                    bookDescDict.Add(packageId, stored);
+                    if (b == null) continue;
+                    nameById[b.bookID] = b.bookName;
+                    if (!bookDescDict.TryGetValue(PackageId, out List<BookDesc> stored) || stored == null)
+                    {
+                        stored = new List<BookDesc>();
+                        bookDescDict[PackageId] = stored;
+                    }
+
+                    int index = stored.FindIndex(x => x != null && x.bookID == b.bookID);
+                    if (index >= 0) stored[index] = b;
+                    else stored.Add(b);
                 }
 
-                foreach (BookDesc description in root.bookDescList)
+                // Workshop books
+                Dictionary<string, List<BookXmlInfo>> wkBooks = Singleton<BookXmlList>.Instance.GetAllWorkshopData();
+                if (wkBooks != null && wkBooks.TryGetValue(PackageId, out List<BookXmlInfo> booksWk))
                 {
-                    if (description == null) continue;
-                    int index = stored.FindIndex(existing => existing != null && existing.bookID == description.bookID);
-                    if (index >= 0) stored[index] = description;
-                    else stored.Add(description);
+                    foreach (BookXmlInfo book in booksWk)
+                    {
+                        if (book == null) continue;
+                        if (nameById.TryGetValue(book.id.id, out string nm)) book.InnerName = nm;
+                    }
+                }
 
-                    var book = Singleton<BookXmlList>.Instance.GetData(new LorId(packageId, description.bookID));
-                    if (!book.isError) book.InnerName = description.bookName;
+                // 本地 books
+                foreach (BookXmlInfo book in Singleton<BookXmlList>.Instance.GetList().FindAll(x => x.id.packageId == PackageId))
+                {
+                    if (nameById.TryGetValue(book.id.id, out string nm))
+                    {
+                        book.InnerName = nm;
+                        BookXmlInfo data = Singleton<BookXmlList>.Instance.GetData(book.id);
+                        if (data != null) data.InnerName = nm;
+                    }
                 }
             });
         });
-
         // --- 8. DropBooks ---
         Run("8.DropBooks", () =>
         {
-            string dir = Path.Combine(langRoot, "DropBooks");
-            XmlSerializer ser = new XmlSerializer(typeof(CharactersNameRoot));
-
+            XmlSerializer ser = new(typeof(CharactersNameRoot));
             Dictionary<string, List<DropBookXmlInfo>> wk = Singleton<DropBookXmlList>.Instance.GetAllWorkshopData();
-            if (wk == null || !wk.TryGetValue(packageId, out List<DropBookXmlInfo> wkDrops)) return;
-
-            ForEachFile("8.DropBooks", dir, file =>
+            if (wk == null || !wk.TryGetValue(PackageId, out List<DropBookXmlInfo> wkDrops)) return;
+            ForEachFile("8.DropBooks", "DropBooks", file =>
             {
                 CharactersNameRoot root;
-                using (StreamReader sr = new StreamReader(file)) root = (CharactersNameRoot)ser.Deserialize(sr);
-
+                using (StreamReader sr = new(file))
+                    root = (CharactersNameRoot)ser.Deserialize(sr);
                 if (root?.nameList == null) return;
-
-                Dictionary<int, string> nameById = new Dictionary<int, string>();
+                Dictionary<int, string> nameById = new();
                 foreach (CharacterName n in root.nameList)
                 {
                     if (n == null) continue;
@@ -374,7 +430,7 @@ public sealed class ModEntry : ModInitializer
                     if (nameById.TryGetValue(drop.id.id, out string nm)) drop.workshopName = nm;
                 }
 
-                foreach (DropBookXmlInfo drop in Singleton<DropBookXmlList>.Instance.GetList().FindAll(x => x.id.packageId == packageId))
+                foreach (DropBookXmlInfo drop in Singleton<DropBookXmlList>.Instance.GetList().FindAll(x => x.id.packageId == PackageId))
                 {
                     if (nameById.TryGetValue(drop.id.id, out string nm))
                     {
@@ -385,24 +441,19 @@ public sealed class ModEntry : ModInitializer
                 }
             });
         });
-
         // --- 9. StageName ---
         Run("9.StageName", () =>
         {
-            string dir = Path.Combine(langRoot, "StageName");
-            XmlSerializer ser = new XmlSerializer(typeof(CharactersNameRoot));
-
+            XmlSerializer ser = new(typeof(CharactersNameRoot));
             Dictionary<string, List<StageClassInfo>> wkStages = Singleton<StageClassInfoList>.Instance.GetAllWorkshopData();
-            if (wkStages == null || !wkStages.TryGetValue(packageId, out List<StageClassInfo> stages)) return;
-
-            ForEachFile("9.StageName", dir, file =>
+            if (wkStages == null || !wkStages.TryGetValue(PackageId, out List<StageClassInfo> stages)) return;
+            ForEachFile("9.StageName", "StageName", file =>
             {
                 CharactersNameRoot root;
-                using (StreamReader sr = new StreamReader(file)) root = (CharactersNameRoot)ser.Deserialize(sr);
-
+                using (StreamReader sr = new(file))
+                    root = (CharactersNameRoot)ser.Deserialize(sr);
                 if (root?.nameList == null) return;
-
-                Dictionary<int, string> nameById = new Dictionary<int, string>();
+                Dictionary<int, string> nameById = new();
                 foreach (CharacterName n in root.nameList)
                 {
                     if (n == null) continue;
@@ -416,33 +467,28 @@ public sealed class ModEntry : ModInitializer
                 }
             });
         });
-
         // --- 10. PassiveDesc ---
         Run("10.PassiveDesc", () =>
         {
             Dictionary<LorId, PassiveDesc> passiveDescDict = Singleton<PassiveDescXmlList>.Instance._dictionary;
             if (passiveDescDict == null) throw new Exception("PassiveDescXmlList._dictionary 为空");
-
-            string dir = Path.Combine(langRoot, "PassiveDesc");
-            XmlSerializer ser = new XmlSerializer(typeof(LOR_XML.PassiveDescRoot));
-
-            ForEachFile("10.PassiveDesc", dir, file =>
+            XmlSerializer ser = new(typeof(LOR_XML.PassiveDescRoot));
+            ForEachFile("10.PassiveDesc", "PassiveDesc", file =>
             {
                 PassiveDescRoot root;
-                using (StreamReader sr = new StreamReader(file)) root = (PassiveDescRoot)ser.Deserialize(sr);
-
+                using (StreamReader sr = new(file))
+                    root = (PassiveDescRoot)ser.Deserialize(sr);
                 if (root?.descList == null) return;
-
-                Dictionary<int, (string name, string desc)> map = new Dictionary<int, (string name, string desc)>();
+                Dictionary<int, (string name, string desc)> map = new();
                 foreach (PassiveDesc d in root.descList)
                 {
                     if (d == null) continue;
-                    d.workshopID = packageId;
+                    d.workshopID = PackageId;
                     passiveDescDict[d.ID] = d;
                     map[d._id] = (d.name, d.desc);
                 }
 
-                foreach (PassiveXmlInfo passive in Singleton<PassiveXmlList>.Instance.GetDataAll().FindAll(x => x.id.packageId == packageId))
+                foreach (PassiveXmlInfo passive in Singleton<PassiveXmlList>.Instance.GetDataAll().FindAll(x => x.id.packageId == PackageId))
                 {
                     if (passive == null) continue;
                     if (map.TryGetValue(passive.id.id, out (string name, string desc) v))
@@ -453,6 +499,117 @@ public sealed class ModEntry : ModInitializer
                 }
             });
         });
+    }
+
+    #endregion
+
+    #region 美术资源读取
+
+    public static readonly Dictionary<string, Sprite> ArtWorks = new Dictionary<string, Sprite>();
+    private static void InitializeArtWorks(DirectoryInfo dir)
+    {
+        if (dir == null || !dir.Exists) return;
+        foreach (var sub in dir.GetDirectories()) InitializeArtWorks(sub);
+        foreach (var fileInfo in dir.GetFiles())
+        {
+            if (fileInfo.Name == ".gitkeep") continue;
+            Texture2D texture2D = new Texture2D(2, 2);
+            texture2D.LoadImage(File.ReadAllBytes(fileInfo.FullName));
+            Sprite value = Sprite.Create(texture2D, new Rect(0f, 0f, texture2D.width, texture2D.height), new Vector2(0f, 0f));
+            string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(fileInfo.FullName);
+            ArtWorks[fileNameWithoutExtension] = value;
+        }
+    }
+
+    #endregion
+
+    #region 资产包读取
+
+    public static readonly Dictionary<string, AssetBundle> assetBundles = new Dictionary<string, AssetBundle>();
+    private static void AddAssets(DirectoryInfo dir)
+    {
+        if (dir == null || !dir.Exists) return;
+        foreach (var sub in dir.GetDirectories()) AddAssets(sub);
+        foreach (var fileInfo in dir.GetFiles())
+        {
+            if (fileInfo.Name == ".gitkeep") continue;
+            var ext = fileInfo.Extension.ToLowerInvariant();
+            if (ext == ".manifest" || ext == ".meta") continue;
+            var ab = AssetBundle.LoadFromFile(fileInfo.FullName);
+            if (ab == null) continue;
+            string key = Path.GetFileNameWithoutExtension(fileInfo.Name);
+            assetBundles[key] = ab;
+        }
+    }
+
+    #endregion
+
+    #region 音频读取
+
+    public static readonly Dictionary<string, AudioClip> audioClips = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
+
+    private static void AddAudioClips(DirectoryInfo dir)
+    {
+        if (dir == null || !dir.Exists) return;
+        foreach (var sub in dir.GetDirectories()) AddAudioClips(sub);
+        foreach (var f in dir.GetFiles())
+        {
+            string ext = f.Extension.ToLowerInvariant();
+            if (ext != ".wav" && ext != ".mp3") continue;
+
+            try
+            {
+                string key = Path.GetFileNameWithoutExtension(f.Name);
+                AudioClip clip = LoadAudioClip(f.FullName, ext == ".mp3");
+                if (clip != null) audioClips[key] = clip;
+            }
+            catch (Exception e)
+            {
+                LogError($"音频加载/{f.Name}", e);
+            }
+        }
+    }
+
+    private static AudioClip LoadAudioClip(string path, bool mp3)
+    {
+        using WaveStream reader = mp3 ? new Mp3FileReader(path) : new WaveFileReader(path);
+        var provider = reader.ToSampleProvider();
+        int channels = provider.WaveFormat.Channels;
+        int sampleCount = checked((int)(reader.Length / reader.WaveFormat.BlockAlign * channels));
+        var samples = new float[sampleCount];
+        int read = 0;
+        while (read < samples.Length)
+        {
+            int count = provider.Read(samples, read, samples.Length - read);
+            if (count == 0) break;
+            read += count;
+        }
+
+        int frames = read / channels;
+        if (frames == 0) return null;
+
+        Array.Resize(ref samples, frames * channels);
+        var clip = AudioClip.Create(Path.GetFileNameWithoutExtension(path), frames, channels, provider.WaveFormat.SampleRate, stream: false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    #endregion
+
+    #region 骰子特效注册
+
+    internal static readonly Dictionary<string, Type> DiceEffects = new();
+
+    private static void AddDiceEffect()
+    {
+        const string prefix = "DiceAttackEffect_";
+        foreach (Type type in Assembly.GetTypes())
+        {
+            if (type.IsAbstract || type.ContainsGenericParameters || !type.IsSubclassOf(typeof(DiceAttackEffect))) continue;
+            if (!type.Name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+
+            DiceEffects.Add(type.Name.Substring(prefix.Length), type);
+        }
     }
 
     #endregion

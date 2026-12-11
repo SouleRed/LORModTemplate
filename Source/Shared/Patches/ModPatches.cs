@@ -21,7 +21,7 @@ public static class ModPatches
         [HarmonyPrefix]
         public static bool Prefix(ref DiceAttackEffect __result, string resource, float scaleFactor, BattleUnitView self, BattleUnitView target, float time)
         {
-            if (resource == null || !ModResources.DiceEffects.TryGetValue(resource, out var type)) return true;
+            if (resource == null || !ModEntry.DiceEffects.TryGetValue(resource, out var type)) return true;
 
             var effect = (DiceAttackEffect)new GameObject().AddComponent(type);
             effect.Initialize(self, target, time);

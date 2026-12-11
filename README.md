@@ -6,8 +6,7 @@
 
 | 位置 | 用途 |
 | --- | --- |
-| `Source/ModEntry.cs` | 读取包 ID，加载本地化 XML 和自定义阵型，协调资源和 Harmony 注册。补丁按类注册，单个类的失败写入 `Assemblies/Error.txt`。 |
-| `Source/Shared/Resources` | 美术、AssetBundle、音频和骰子特效类登记。 |
+| `Source/ModEntry.cs` | 读取包 ID，加载美术、资产包、音频、阵型和本地化，注册骰子特效与 Harmony 补丁。补丁按类注册，单个类的失败写入 `Assemblies/Error.txt`。 |
 | `Source/Shared/Skins` | 传统工坊 `Resource/CharacterSkin` 的读取。 |
 | `Source/Shared/Patches` | 模板默认启用的补丁。同一个原版方法的 Prefix、Postfix 等写在同一个类内。 |
 | `Source/Example` | 简单的被动、BUFF、书页与骰子脚本。示例由数据或脚本名引用后生效。 |
@@ -19,7 +18,7 @@
 
 `Assemblies/Localize` 提供简中 `cn`、繁中 `trcn`、英语 `en`、日语 `jp` 和韩语 `kr` 的 XML 结构。每种语言的 `etc/etc.xml` 中有一个可用 `TextDataModel.GetText("TESTMod_ExampleText")` 读取的示例。
 
-首次加载和游戏语言切换共用同一个读取入口。先加载 `cn` 的条目，再由当前语言的同 ID 条目覆盖。需要回退的条目应在 `cn` 提供一份基础文本。战斗书页、核心书页、被动、书籍及接待名称会同步应用到游戏数据。
+首次加载和游戏语言切换共用同一个读取入口。读取当前语言目录中的 XML。战斗书页、核心书页、被动、书籍及接待名称会同步应用到游戏数据。
 
 自定义阵型在初始化时读取 `Data/FormationInfo.xml`。剧情可放在 `Data/StoryText/<语言>`，按当前语言、简中、根目录的顺序查找，剧情效果仍放在 `Data/StoryEffect`。
 
@@ -37,7 +36,7 @@ dotnet build .\Source\TESTMod.csproj -c Release
 .\BuildAndDeploy.ps1
 ```
 
-脚本从 `Source` 下唯一的主工程读取 Release 产物路径，将 DLL 写入 MOD 的 `Assemblies` 后整体部署。源 MOD 取自 `MOD根目录` 下唯一含 `StageModInfo.xml` 的直接子目录。部署目录以源文件夹命名，覆盖同名目录前会比较两个清单的 `Workshop/ID`。
+脚本从 `Source` 下唯一的主工程读取 Release 产物路径，将 DLL 写入 MOD 的 `Assemblies` 后整体部署。多程序集工程可通过项目属性 `AdditionalModAssemblies` 指定要一并部署的输出。源 MOD 取自 `MOD根目录` 下唯一含 `StageModInfo.xml` 的直接子目录。部署目录以源文件夹命名，覆盖同名目录前会比较两个清单的 `Workshop/ID`。
 
 Steam 库无法自动确定时可以指定本机工坊根目录：
 
