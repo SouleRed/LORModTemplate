@@ -15,7 +15,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Workshop;
 
-namespace TESTMod;
+namespace TESTMod.Shared.Patches;
 
 internal static class OptionalPatches
 {

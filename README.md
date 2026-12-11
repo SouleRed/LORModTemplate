@@ -6,11 +6,11 @@
 
 | 位置 | 用途 |
 | --- | --- |
-| `Source/ModEntry.cs` | 读取包 ID，加载美术、资产包、音频、阵型和本地化，注册骰子特效与 Harmony 补丁。补丁按类注册，单个类的失败写入 `Assemblies/Error.txt`。 |
+| `Source/ModEntry.cs` | 读取包 ID，加载美术、资产包、音频、阵型和本地化，注册骰子特效与 Harmony 补丁。按补丁命名空间逐类注册，单个类的失败写入 `Assemblies/Error.txt`。 |
 | `Source/Shared/Skins` | 传统工坊 `Resource/CharacterSkin` 的读取。 |
 | `Source/Shared/Patches` | 模板默认启用的补丁。同一个原版方法的 Prefix、Postfix 等写在同一个类内。 |
 | `Source/Example` | 简单的被动、BUFF、书页与骰子脚本。示例由数据或脚本名引用后生效。 |
-| `Examples/Patches` | 原模板保留的按需补丁示例，放在主工程外。需要时挑选对应补丁接入，例如外部动作音效、书籍分组或特定 UI 修复。复制前先替换其中的资源键、动作名和示例 ID。 |
+| `Examples/Patches` | 原模板保留的按需补丁示例，放在主工程外。需要时将对应补丁移入 `Source/Shared/Patches`，并使用与 `BaseModPatches` 相同的命名空间。复制前先替换其中的资源键、动作名和示例 ID。 |
 | `必要程序集` | 编译引用。游戏 DLL 不随 MOD 一起部署。 |
 | `MOD根目录/TESTMod` | 打包源目录。包含 `StageModInfo.xml`、`Data`、`Resource` 和 `Assemblies`。 |
 

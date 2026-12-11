@@ -1,21 +1,22 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Xml;
+using System.Xml.Serialization;
 using Battle.DiceAttackEffect;
 using HarmonyLib;
 using LOR_DiceSystem;
 using LOR_XML;
 using NAudio.Wave;
-using System.Collections.Generic;
-using System.IO;
-using System.Reflection;
-using System.Xml.Serialization;
-using System.Xml;
-using System;
+using TESTMod.Shared.Patches;
 using UnityEngine;
 
 namespace TESTMod;
 
 public sealed class ModEntry : ModInitializer
 {
-    #region 初始化与补丁注册
+    #region 初始化入口
 
     internal static readonly Assembly Assembly = typeof(ModEntry).Assembly;
     internal static readonly string AssemblyDirectory = Path.GetDirectoryName(new Uri(Assembly.CodeBase).LocalPath);
@@ -47,7 +48,8 @@ public sealed class ModEntry : ModInitializer
         Run("DiceEffects", AddDiceEffect);
         Run("WorkshopSkins", () => WorkshopSkins.LoadCustomSkins(PackageId, AssemblyDirectory));
         Run("Formation", LoadFormation);
-        Run("Harmony", RegisterPatches);
+
+        Run("Harmony", () => RegisterPatches(typeof(BaseModPatches).Namespace));
         Run("Localization", AddLocalize);
 
         void Run(string step, Action action)
@@ -64,12 +66,17 @@ public sealed class ModEntry : ModInitializer
         }
     }
 
-    private static void RegisterPatches()
+    #endregion
+
+    #region 补丁注册
+
+    private static void RegisterPatches(string patchNamespace)
     {
         var harmony = new Harmony(PackageId);
         foreach (Type type in AccessTools.GetTypesFromAssembly(Assembly))
         {
-            if (!type.IsDefined(typeof(HarmonyPatch), inherit: false)) continue;
+            if (type.Namespace != patchNamespace || !type.IsDefined(typeof(HarmonyPatch), inherit: false)) continue;
+
             try
             {
                 harmony.CreateClassProcessor(type).Patch();
@@ -80,6 +87,10 @@ public sealed class ModEntry : ModInitializer
             }
         }
     }
+
+    #endregion
+
+    #region 日志
 
     internal static void LogError(string step, Exception exception)
     {
@@ -101,7 +112,7 @@ public sealed class ModEntry : ModInitializer
 
     #endregion
 
-    #region 本地化与阵型加载
+    #region 阵型加载
 
     private static void LoadFormation()
     {
@@ -121,6 +132,10 @@ public sealed class ModEntry : ModInitializer
             else formations.Add(item);
         }
     }
+
+    #endregion
+
+    #region 本地化
 
     internal static void AddLocalize()
     {
@@ -505,7 +520,8 @@ public sealed class ModEntry : ModInitializer
 
     #region 美术资源读取
 
-    public static readonly Dictionary<string, Sprite> ArtWorks = new Dictionary<string, Sprite>();
+    public static readonly Dictionary<string, Sprite> ArtWorks = new();
+
     private static void InitializeArtWorks(DirectoryInfo dir)
     {
         if (dir == null || !dir.Exists) return;
@@ -525,7 +541,8 @@ public sealed class ModEntry : ModInitializer
 
     #region 资产包读取
 
-    public static readonly Dictionary<string, AssetBundle> assetBundles = new Dictionary<string, AssetBundle>();
+    public static readonly Dictionary<string, AssetBundle> assetBundles = new();
+
     private static void AddAssets(DirectoryInfo dir)
     {
         if (dir == null || !dir.Exists) return;
@@ -546,7 +563,7 @@ public sealed class ModEntry : ModInitializer
 
     #region 音频读取
 
-    public static readonly Dictionary<string, AudioClip> audioClips = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
+    public static readonly Dictionary<string, AudioClip> audioClips = new(StringComparer.OrdinalIgnoreCase);
 
     private static void AddAudioClips(DirectoryInfo dir)
     {

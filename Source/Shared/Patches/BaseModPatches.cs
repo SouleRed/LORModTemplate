@@ -9,9 +9,9 @@ using System.Linq;
 using UnityEngine;
 using Workshop;
 
-namespace TESTMod;
+namespace TESTMod.Shared.Patches;
 
-public static class ModPatches
+public static class BaseModPatches
 {
     #region 骰子特效
 
@@ -33,7 +33,7 @@ public static class ModPatches
 
     #endregion
 
-    #region 传统工坊皮肤
+    #region 皮肤加载与预览
 
     [HarmonyPatch(typeof(BookXmlInfo), nameof(BookXmlInfo.GetThumbSprite))]
     public static class BookXmlInfo_GetThumbSprite
@@ -138,6 +138,10 @@ public static class ModPatches
         [HarmonyPostfix]
         public static void Postfix() => ModEntry.AddLocalize();
     }
+
+    #endregion
+
+    #region 剧情多语言
 
     /// <summary>优先读取当前语言剧情，其次中文剧情，最后读取 StoryText 根目录中的旧版剧情文件。</summary>
     private static string ResolveStoryTextPath(string modPath, string storyFile)
