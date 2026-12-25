@@ -28,3 +28,9 @@ Thumbs.db
 
 # Generated main DLL (runtime dependencies in Assemblies remain tracked)
 /MOD根目录/*/Assemblies/TESTMod.dll
+
+# Local extraction of the decompiled game source (the zip is tracked)
+/游戏缓存参考文件及其开发文档/decomp_all/
+
+# Python caches
+**/__pycache__/

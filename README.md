@@ -13,6 +13,8 @@
 | `Examples/Patches` | 原模板保留的按需补丁示例，放在主工程外。需要时将对应补丁移入 `Source/Shared/Patches`，并使用与 `BaseModPatches` 相同的命名空间。复制前先替换其中的资源键、动作名和示例 ID。 |
 | `必要程序集` | 编译引用。游戏 DLL 不随 MOD 一起部署。 |
 | `MOD根目录/TESTMod` | 打包源目录。包含 `StageModInfo.xml`、`Data`、`Resource` 和 `Assemblies`。 |
+| `Tools/文字支持查询` | 离线查询原版字体能否显示指定文字的工具。 |
+| `游戏缓存参考文件及其开发文档` | MOD 制作文档和原版游戏的反编译源码，仅供查阅，不参与编译和部署。 |
 
 ## 本地化
 
@@ -21,6 +23,31 @@
 首次加载和游戏语言切换共用同一个读取入口。读取当前语言目录中的 XML。战斗书页、核心书页、被动、书籍及接待名称会同步应用到游戏数据。
 
 自定义阵型在初始化时读取 `Data/FormationInfo.xml`。剧情可放在 `Data/StoryText/<语言>`，按当前语言、简中、根目录的顺序查找，剧情效果仍放在 `Data/StoryEffect`。
+
+## 参考资料
+
+`游戏缓存参考文件及其开发文档` 中包含：
+
+| 文件 | 内容 |
+| --- | --- |
+| `工程环境_废墟图书馆MOD制作.md` | MOD 目录与 XML 格式、程序集工程、战斗流程和常用接口说明，直接在仓库中更新。 |
+| `LibraryOfRuina_Assembly-CSharp_tmp.zip` | 原版 `Assembly-CSharp.dll` 的反编译源码，内容相对固定。 |
+
+查阅源码前在仓库根目录解压，得到的 `decomp_all` 只留在本地，不纳入版本管理：
+
+```powershell
+Expand-Archive -LiteralPath '.\游戏缓存参考文件及其开发文档\LibraryOfRuina_Assembly-CSharp_tmp.zip' -DestinationPath '.\游戏缓存参考文件及其开发文档'
+```
+
+## 文字支持查询
+
+原版字体没有收录的字符无法正常显示。用浏览器打开 `Tools/文字支持查询/index.html` 可以粘贴文本查看缺字和字形。命令行查询需要 Python 3.9 或更新版本，例如检查简中本地化：
+
+```powershell
+python '.\Tools\文字支持查询\query.py' --lang cn --xml '.\MOD根目录\TESTMod\Assemblies\Localize\cn' --strict
+```
+
+语言、显示位置和其他参数见[工具说明](Tools/文字支持查询/README.md)。
 
 ## 编译与部署
 

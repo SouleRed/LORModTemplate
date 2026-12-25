@@ -1,1 +1,8 @@
 * text=auto
+
+*.zip binary
+*.png binary
+
+# 文字支持查询的生成数据，保持原始字节且不显示文本差异
+Tools/文字支持查询/coverage.json -text -diff
+Tools/文字支持查询/assets/font-data.js -text -diff

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library of Ruina · 文字支持查询</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#15191f;color:#e3e8ef;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1240px;margin:32px auto;padding:0 22px}h1{font-size:27px;margin-bottom:5px}h2{font-size:20px;margin-top:30px}.muted{color:#a4adbb}.panel{background:#202630;border:1px solid #3c4655;border-radius:9px;padding:16px;margin:16px 0}textarea{width:100%;min-height:150px;background:#161c24;color:inherit;padding:12px;border:1px solid #596679;border-radius:6px;font:20px/1.65 Consolas,monospace}select,button{background:#2a3442;color:inherit;border:1px solid #55647a;border-radius:5px;padding:8px;margin:4px 5px 4px 0}button{cursor:pointer}label{display:inline-block;margin-right:10px}.ok{color:#8ed9af}.backup{color:#f0ce82}.missing{color:#ff9898}.toolbar{margin:10px 0}.summary{font-size:16px}.code{font:12px Consolas,monospace}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:9px}.cell{border:1px solid #3d495a;border-radius:6px;background:#202630;padding:8px;text-align:center}.glyph{display:block;margin:5px auto;background:#10151b}.src{font-size:11px;color:#a6afbd;overflow-wrap:anywhere}.overflow{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #394454;text-align:left}th{color:#bdcadd;white-space:nowrap}summary{cursor:pointer}a{color:#a4cbff}pre{overflow:auto;padding:12px;background:#171d26;border-radius:6px}#missing{word-break:break-all;font:19px/1.8 Consolas,monospace}#manual{max-width:100%}
+</style>
+<main>
+<h1>Library of Ruina · 文字支持查询</h1>
+<div class="muted">原版TMP字体资产 / 多语言与UI位置 / 离线字符检查 / 真实图集字形</div>
+<div class="panel">
+<div class="toolbar">
+<label>语言 <select id="lang"></select></label>
+<label>位置 <select id="role"><option value="page_desc">书页效果描述</option><option value="dice_desc">骰子效果描述</option><option value="card_name">卡面名称</option><option value="keyword">关键词名称/说明</option><option value="buff_tooltip">战斗BUFF悬浮名称/说明</option><option value="head">FONT_HEAD</option><option value="body">FONT_BODY</option></select></label>
+<label><input type="checkbox" id="default" checked> 显示默认字体候选</label>
+</div>
+<div id="mapping" class="muted"></div>
+<textarea id="text" spellcheck="false">[使用时]恢复2点光芒并抽取1张书页
+，。“”、…：；！？（）【】《》「」『』×÷→—·±≤≥％＋－＝１２３
+On Use: Draw 1 page. 「使用時」 페이지 1장을 뽑음.</textarea>
+<div class="toolbar"><button id="punct">常用标点样本</button><button id="collected">浏览当前字体已收录标点</button><button id="empty">清空</button><button id="export">导出检查JSON</button><button id="export-missing">导出缺字清单</button></div>
+<label><input type="checkbox" id="strip" checked> 忽略TMP富文本标签</label>
+<label>筛选 <select id="filter"><option value="all">全部字符</option><option value="attention">缺失与默认候选</option><option value="missing">仅缺失</option><option value="punctuation">标点与符号</option></select></label>
+<p id="summary" class="summary"></p>
+<div id="missing"></div>
+<p id="hints" class="muted"></p>
+</div>
+<div class="toolbar"><button id="prev">上一页</button><span id="page"></span> <button id="next">下一页</button></div>
+<div id="grid" class="grid"></div>
+<p class="muted">绿色：主字体或本地备用图集收录。黄色：仅TMP默认字体候选收录，不能当作所有界面的显示保证。红色：本次查询范围未收录。顶部字符标签由浏览器字体显示，画布字形才来自游戏SDF图集。</p>
+<h2>同一文本的多语言支持对照</h2>
+<p class="muted">使用当前选择的UI位置，对照本次输入中的标点与符号（最多150项）。英文与韩文的默认字体配置相同；简中与繁中的默认配置相同。以下是资产覆盖证据，不包含运行时字体替换。</p>
+<div class="overflow"><table><thead id="compare-head"></thead><tbody id="compare"></tbody></table></div>
+<h2>全部原版核心TMP字体</h2>
+<p class="muted">还包含数字、特殊界面和未被语言切换器选中的字体。手动指定字体后，上方“位置”不再参与路由，语言对照表仍显示原语言配置。</p>
+<select id="manual"><option value="">跟随语言与位置</option></select>
+<details><summary>字体资产、图集与覆盖数量</summary><div id="inventory" class="overflow"></div></details>
+<h2>批量检查与翻译工作流</h2>
+<p>页面无需联网。自动化可使用同目录的 <code>query.py</code>（Python标准库），也可直接读取 <a href="coverage.json">coverage.json</a>。<a href="README.md">完整说明</a>包含状态定义、UI路由依据与结果边界。</p>
+<pre>python query.py --lang cn --role page_desc --text "震颤×3、保存÷2" --json
+python query.py --lang jp --role card_name --file translation.txt --strict
+python query.py --lang trcn --role page_desc --xml Localize/trcn --json --out report.json</pre>
+</main>
+<script src="assets/font-data.js"></script>
+<script>
+'use strict';
+const D=window.RUINA_FONT_DATA,F=D.fonts,$=id=>document.getElementById(id),imageCache=new Map();
+const statusNames={primary:'主字体',local_fallback:'本地备用',global_fallback:'全局备用',default_only:'默认候选',missing:'未收录'};
+const punctuation='，。“”、…：；！？（）【】《》「」『』〔〕［］｛｝×÷→—·±≤≥≠≈％＋－＝１２３①②③★☆◆◇※✓✔✕✖✔♥♠♣♦∞℃°～~()[]{}<>:;!?"\'.,/\\*+-=_@#$%&|';
+let state={records:[],filtered:[],report:null,page:0};const perPage=160;
+function chain(key,seen=new Set()){if(!key||seen.has(key)||!F[key])return[];seen.add(key);return[key,...F[key].fallback.flatMap(k=>chain(k,seen))]}
+function find(root,cp,allowDefault=$('default').checked){for(const key of chain(root)){const glyph=F[key].chars[cp];if(glyph)return{status:key===root?'primary':'local_fallback',key,glyph}}for(const root of D.settings.fallback){for(const key of chain(root)){if(F[key].chars[cp])return{status:'global_fallback',key,glyph:F[key].chars[cp]}}}if(allowDefault){for(const key of chain(D.settings.default)){if(F[key].chars[cp])return{status:'default_only',key,glyph:F[key].chars[cp]}}}return{status:'missing',key:null}}
+function route(lang=$('lang').value){return D.profiles[lang].roles[$('role').value]}
+function root(){return $('manual').value||route()}
+function stripped(text){return text.replace(/<\/?(?:color|size|b|i|u|s|mark|font|material|link|sprite|align|alpha|cspace|mspace|voffset|indent|line-indent|line-height|margin|lowercase|uppercase|smallcaps|nobr|noparse|page|pos|rotate|space|style|sub|sup|width|br)(?=[\s=>/])[^>]*>/gi,'')}
+function code(cp){return'U+'+cp.toString(16).toUpperCase().padStart(4,'0')}
+function css(status){return status==='missing'?'missing':status==='default_only'?'backup':'ok'}
+function loadImage(url){if(!imageCache.has(url))imageCache.set(url,new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=url}));return imageCache.get(url)}
+async function draw(canvas,record){if(!record.glyph)return;const [index,x,y,w,h]=record.glyph,atlas=F[record.key].atlases[index];if(!w||!h||!atlas)return;const image=await loadImage(atlas.url),ctx=canvas.getContext('2d'),scale=Math.min(70/w,70/h);ctx.drawImage(image,x,atlas.height-y-h,w,h,(90-w*scale)/2,(90-h*scale)/2,w*scale,h*scale);try{const pixels=ctx.getImageData(0,0,90,90);for(let i=0;i<pixels.data.length;i+=4){pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=240;pixels.data[i+3]=Math.max(0,Math.min(255,(pixels.data[i+3]-110)*255/36))}ctx.putImageData(pixels,0,0)}catch(error){ctx.clearRect(0,0,90,90);ctx.filter='brightness(0) invert(1)';ctx.drawImage(image,x,atlas.height-y-h,w,h,(90-w*scale)/2,(90-h*scale)/2,w*scale,h*scale);ctx.filter='none'}}
+function textElement(tag,text,className){const element=document.createElement(tag);element.textContent=text;if(className)element.className=className;return element}
+function renderGrid(){const total=state.filtered.length,max=Math.max(0,Math.ceil(total/perPage)-1);state.page=Math.min(state.page,max);$('grid').replaceChildren();for(const record of state.filtered.slice(state.page*perPage,(state.page+1)*perPage)){const cell=document.createElement('div');cell.className='cell';const cv=document.createElement('canvas');cv.width=cv.height=90;cv.className='glyph';const source=textElement('div',record.key?F[record.key].name:'无对应字形','src');cell.append(textElement('div',record.character===' '?'空格':record.character,css(record.status)),cv,textElement('div',record.unicode,'code'),textElement('div',statusNames[record.status],css(record.status)),source);$('grid').append(cell);draw(cv,record).catch(()=>source.textContent+=' / 无法预览：请完整解压并使用现代浏览器')} $('page').textContent=total?`第 ${state.page+1}/${max+1} 页 · ${total} 个字符`:'没有符合筛选的字符';$('prev').disabled=state.page===0;$('next').disabled=state.page>=max}
+function renderCompare(){const langs=Object.keys(D.profiles),symbols=state.records.filter(r=>/[\p{P}\p{S}]/u.test(r.character)).slice(0,150);$('compare-head').replaceChildren();const tr=document.createElement('tr');tr.append(textElement('th','字符'),textElement('th','Unicode'));for(const lang of langs)tr.append(textElement('th',D.profiles[lang].name));$('compare-head').append(tr);$('compare').replaceChildren();for(const record of symbols){const tr=document.createElement('tr');tr.append(textElement('td',record.character),textElement('td',record.unicode));for(const lang of langs){const hit=find(route(lang),record.cp);const td=textElement('td',statusNames[hit.status],css(hit.status));td.title=hit.key?F[hit.key].name:'未收录';tr.append(td)}$('compare').append(tr)}}
+function update(){const text=$('strip').checked?stripped($('text').value):$('text').value,counts=new Map();for(const c of text){if('\r\n\t'.includes(c))continue;counts.set(c,(counts.get(c)||0)+1)}state.records=[...counts].map(([character,count])=>{const cp=character.codePointAt(0);return{character,cp,unicode:code(cp),count,...find(root(),cp)}});const summary={};for(const r of state.records)summary[r.status]=(summary[r.status]||0)+1;state.report={language:$('lang').value,role:$('role').value,fontKey:root(),summary,uniqueCharacters:state.records.length,characters:state.records.map(({glyph,cp,key,...r})=>({...r,fontKey:key,fontName:key?F[key].name:null})),note:'Asset coverage only; default_only depends on the UI fallback search.'};$('mapping').textContent=F[root()].name+' · '+root()+' · '+(F[root()].mode===0?'静态字库':'动态字库');$('summary').textContent=`去重 ${state.records.length}：主字体 ${summary.primary||0} / 本地备用 ${summary.local_fallback||0} / 默认候选 ${summary.default_only||0} / 缺失 ${summary.missing||0}`;const missing=state.records.filter(r=>r.status==='missing');$('missing').textContent=missing.length?'缺失字符：'+missing.map(r=>r.character).join(' '):'未发现缺失字符';$('missing').className=missing.length?'missing':'ok';const replacements={'、':'，','：':':','；':';','！':'!','？':'?','（':'(','）':')','【':'[','】':']','「':'“','」':'”','『':'“','』':'”','…':'...','×':'*','÷':'/','—':'-','％':'%','＋':'+','－':'-','＝':'='};const hints=[];for(const r of state.records){const replacement=replacements[r.character];if((r.status==='missing'||r.status==='default_only')&&replacement&&[...replacement].every(c=>['primary','local_fallback','global_fallback'].includes(find(root(),c.codePointAt(0),false).status)))hints.push(`${r.character} → ${replacement}`)}$('hints').textContent=hints.length?'可显示的替代候选（请自行判断语义，不会自动替换）：'+hints.join('；'):'';const filter=$('filter').value;state.filtered=state.records.filter(r=>filter==='all'||filter==='missing'&&r.status==='missing'||filter==='attention'&&['missing','default_only'].includes(r.status)||filter==='punctuation'&&/[\p{P}\p{S}]/u.test(r.character));state.page=0;renderGrid();renderCompare()}
+function download(name,text,type='text/plain'){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+for(const [lang,profile] of Object.entries(D.profiles)){const o=document.createElement('option');o.value=lang;o.textContent=profile.name;$('lang').append(o)}
+for(const [key,font] of Object.entries(F)){const o=document.createElement('option');o.value=key;o.textContent=font.name+' ['+key+']';$('manual').append(o)}
+const inventory=document.createElement('table');const header=document.createElement('tr');for(const text of ['字体资产','直接字符数','本地链覆盖数','模式','图集'])header.append(textElement('th',text));inventory.append(header);for(const [key,font] of Object.entries(F)){const tr=document.createElement('tr'),unique=new Set(chain(key).flatMap(k=>Object.keys(F[k].chars)));tr.append(textElement('td',font.name+' / '+key),textElement('td',Object.keys(font.chars).length),textElement('td',unique.size),textElement('td',font.mode===0?'Static':'Dynamic'));const td=document.createElement('td');for(const [i,atlas] of font.atlases.entries()){const a=document.createElement('a');a.href=atlas.url;a.textContent=`PNG ${i+1} (${atlas.width}×${atlas.height}) `;td.append(a)}tr.append(td);inventory.append(tr)}$('inventory').append(inventory);
+$('text').addEventListener('input',update);for(const id of ['lang','role','default','strip','filter','manual'])$(id).addEventListener('change',update);$('punct').onclick=()=>{$('text').value=punctuation;update()};$('collected').onclick=()=>{$('text').value=[...new Set(chain(root()).flatMap(k=>Object.keys(F[k].chars).map(Number)))].sort((a,b)=>a-b).map(cp=>String.fromCodePoint(cp)).filter(c=>/[\p{P}\p{S}]/u.test(c)).join('');update()};$('empty').onclick=()=>{$('text').value='';update()};$('prev').onclick=()=>{state.page--;renderGrid()};$('next').onclick=()=>{state.page++;renderGrid()};$('export').onclick=()=>download('ruina-font-report.json',JSON.stringify(state.report,null,2),'application/json');$('export-missing').onclick=()=>download('ruina-missing-characters.txt',state.records.filter(r=>r.status==='missing').map(r=>`${r.unicode}\t${r.character}`).join('\n'));update();
+</script>
+</html>
